@@ -1,0 +1,12 @@
+**/target/
+**/*.class
+**/*.log
+**/*_chat*.txt
+**/.env
+**/.env.*
+!**/.env.example
+.claude/settings.local.json
+**/.idea/
+Final v2.0/.vscode/
+**/*.iml
+**/lib/*.jar
