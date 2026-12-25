@@ -11,7 +11,7 @@ public class RegistrationFrame extends JFrame {
     private final JPasswordField confirmPasswordField = UiKit.passwordField(22);
     private final JComboBox<String> nationalityField = new JComboBox<>(new String[]{"Egyptian", "Saudi", "Jordanian", "Lebanese", "Syrian", "Other Arab"});
     private final JComboBox<String> genderField = new JComboBox<>(new String[]{"Male", "Female"});
-    private final MuseumApiClient api = MuseumApiClient.getInstance();
+    private final MuseumApiClient api = MuseumApiClient.getInstance(); private JButton createButton; private JButton cancelButton; private boolean inFlight; private long generation;
 
     public RegistrationFrame() {
         UiKit.open(this, "Create visitor account | Grand Egyptian Museum", 1120, 820);
@@ -35,7 +35,7 @@ public class RegistrationFrame extends JFrame {
         form.add(UiKit.body("Join the GEM visitor community."));
         form.add(Box.createVerticalStrut(22));
         addField(form, "Username", usernameField);
-        addField(form, "Password  ·  at least 8 characters", passwordField);
+        addField(form, "Password  ·  8-100 characters", passwordField);
         addField(form, "Confirm password", confirmPasswordField);
         styleCombo(nationalityField);
         addField(form, "Nationality", nationalityField);
@@ -44,11 +44,11 @@ public class RegistrationFrame extends JFrame {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         actions.setOpaque(false);
-        JButton create = UiKit.primaryButton("Create account");
-        create.addActionListener(e -> signUp());
-        JButton cancel = UiKit.secondaryButton("Cancel");
-        cancel.addActionListener(e -> backHome());
-        actions.add(create); actions.add(cancel);
+        createButton = UiKit.primaryButton("Create account");
+        createButton.addActionListener(e -> signUp());
+        cancelButton = UiKit.secondaryButton("Cancel");
+        cancelButton.addActionListener(e -> backHome());
+        actions.add(createButton); actions.add(cancelButton);
         actions.setAlignmentX(Component.LEFT_ALIGNMENT);
         form.add(Box.createVerticalStrut(12));
         form.add(actions);
@@ -56,7 +56,7 @@ public class RegistrationFrame extends JFrame {
         body.add(card);
         page.add(body, BorderLayout.CENTER);
         setContentPane(page);
-        getRootPane().setDefaultButton(create);
+        getRootPane().setDefaultButton(createButton);
         setVisible(true);
     }
 
@@ -77,7 +77,7 @@ public class RegistrationFrame extends JFrame {
         combo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
     }
 
-    private void signUp() {
+    private void signUp() { if (inFlight) return; long attemptGeneration = ++generation;
         String username = usernameField.getText().trim();
         String password = new String(passwordField.getPassword());
         String confirmPassword = new String(confirmPasswordField.getPassword());
@@ -85,22 +85,22 @@ public class RegistrationFrame extends JFrame {
             JOptionPane.showMessageDialog(this, "Use 3–50 letters, numbers, dots, underscores, or hyphens for your username.", "Check your username", JOptionPane.WARNING_MESSAGE);
             usernameField.requestFocusInWindow(); return;
         }
-        if (password.length() < 8) {
-            JOptionPane.showMessageDialog(this, "Choose a password with at least 8 characters.", "Password too short", JOptionPane.WARNING_MESSAGE);
+        if (password.length() < 8 || password.length() > 100) {
+            JOptionPane.showMessageDialog(this, "Choose a password with 8-100 characters.", "Check your password", JOptionPane.WARNING_MESSAGE);
             passwordField.requestFocusInWindow(); return;
         }
         if (!password.equals(confirmPassword)) {
             JOptionPane.showMessageDialog(this, "The passwords do not match.", "Check your password", JOptionPane.WARNING_MESSAGE);
             confirmPasswordField.requestFocusInWindow(); return;
         }
-        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        String nationality = (String) nationalityField.getSelectedItem(); String gender = (String) genderField.getSelectedItem(); setInFlight(true); setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
             @Override protected Void doInBackground() throws Exception {
-                api.register(username, password, (String) nationalityField.getSelectedItem(), (String) genderField.getSelectedItem());
+                api.register(username, password, nationality, gender);
                 return null;
             }
             @Override protected void done() {
-                setCursor(Cursor.getDefaultCursor());
+                if (attemptGeneration != generation) return; setInFlight(false); setCursor(Cursor.getDefaultCursor());
                 try {
                     get();
                     JOptionPane.showMessageDialog(RegistrationFrame.this, "Your visitor account is ready. Sign in to continue.", "Account created", JOptionPane.INFORMATION_MESSAGE);
@@ -123,5 +123,5 @@ public class RegistrationFrame extends JFrame {
         worker.execute();
     }
 
-    private void backHome() { new VisitorHomeFrame(); dispose(); }
+    @Override public void dispose() { generation++; super.dispose(); } private void setInFlight(boolean busy) { inFlight = busy; usernameField.setEnabled(!busy); passwordField.setEnabled(!busy); confirmPasswordField.setEnabled(!busy); nationalityField.setEnabled(!busy); genderField.setEnabled(!busy); if (createButton != null) createButton.setEnabled(!busy); if (cancelButton != null) cancelButton.setEnabled(!busy); } private void backHome() { generation++; new VisitorHomeFrame(); dispose(); }
 }
