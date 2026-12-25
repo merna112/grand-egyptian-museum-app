@@ -21,13 +21,20 @@ public final class MuseumApiClient {
     private volatile String bearerToken;
 
     private MuseumApiClient() {
-        baseUrl = trimTrailingSlash(System.getenv().getOrDefault("GEM_API_URL", "http://localhost:8081"));
+        baseUrl = validateBaseUrl(trimTrailingSlash(System.getenv().getOrDefault("GEM_API_URL", "http://localhost:8081")));
         http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
 
     public static MuseumApiClient getInstance() { return INSTANCE; }
     public boolean isAuthenticated() { return bearerToken != null; }
     public String baseUrl() { return baseUrl; }
+
+    public AuthResponse authenticate(String username, String password) throws IOException, InterruptedException, ApiException {
+        String body = request("POST", "/api/auth/login", Map.of("username", username, "password", password), false);
+        return json.readValue(body, AuthResponse.class);
+    }
+
+    public void installToken(AuthResponse response) { bearerToken = response == null ? null : response.token(); }
 
     public AuthResponse login(String username, String password) throws IOException, InterruptedException, ApiException {
         String body = request("POST", "/api/auth/login", Map.of("username", username, "password", password), false);
@@ -81,6 +88,31 @@ public final class MuseumApiClient {
             if (node.hasNonNull("title")) return node.get("title").asText();
         } catch (Exception ignored) { }
         return "The museum service returned HTTP " + status + ".";
+    }
+
+    private static String validateBaseUrl(String value) {
+        URI uri;
+        try { uri = URI.create(value); } catch (IllegalArgumentException ex) { throw new IllegalStateException("GEM_API_URL must be a valid absolute URL.", ex); }
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (!uri.isAbsolute() || scheme == null || host == null || uri.getUserInfo() != null) {
+            throw new IllegalStateException("GEM_API_URL must be an absolute URL without user info.");
+        }
+        boolean https = "https".equalsIgnoreCase(scheme);
+        boolean http = "http".equalsIgnoreCase(scheme);
+        if (!https && !(http && isLoopbackHost(host))) {
+            throw new IllegalStateException("GEM_API_URL must use https, or http only for a loopback host.");
+        }
+        return value;
+    }
+
+    private static boolean isLoopbackHost(String host) {
+        String h = host.toLowerCase(java.util.Locale.ROOT);
+        if (h.equals("localhost") || h.endsWith(".localhost") || h.equals("::1")) return true;
+        String[] parts = h.split("\.");
+        if (parts.length != 4 || !parts[0].equals("127")) return false;
+        for (String part : parts) { try { int n = Integer.parseInt(part); if (n < 0 || n > 255) return false; } catch (NumberFormatException ex) { return false; } }
+        return true;
     }
 
     private String trimTrailingSlash(String value) {
