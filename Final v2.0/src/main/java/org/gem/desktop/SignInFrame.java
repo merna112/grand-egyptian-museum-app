@@ -8,7 +8,7 @@ import java.awt.*;
 public class SignInFrame extends JFrame {
     private final JTextField usernameField = UiKit.textField(22);
     private final JPasswordField passwordField = UiKit.passwordField(22);
-    private final MuseumApiClient api = MuseumApiClient.getInstance();
+    private final MuseumApiClient api = MuseumApiClient.getInstance(); private JButton loginButton; private JButton createButton; private boolean inFlight; private long generation;
 
     public SignInFrame() {
         UiKit.open(this, "Visitor login | Grand Egyptian Museum", 1120, 760);
@@ -43,7 +43,7 @@ public class SignInFrame extends JFrame {
         passwordField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         form.add(passwordField);
         form.add(Box.createVerticalStrut(24));
-        JButton loginButton = UiKit.primaryButton("Sign in");
+        loginButton = UiKit.primaryButton("Sign in");
         loginButton.setAlignmentX(Component.LEFT_ALIGNMENT);
         loginButton.addActionListener(e -> login());
         form.add(loginButton);
@@ -51,11 +51,11 @@ public class SignInFrame extends JFrame {
         JPanel register = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         register.setOpaque(false);
         register.add(UiKit.body("New to GEM?"));
-        JButton create = new JButton("Create an account");
-        create.setBorderPainted(false); create.setContentAreaFilled(false); create.setForeground(UiKit.GOLD.darker());
-        create.setFont(UiKit.BODY_BOLD); create.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        create.addActionListener(e -> { new RegistrationFrame(); dispose(); });
-        register.add(create);
+        createButton = new JButton("Create an account");
+        createButton.setBorderPainted(false); createButton.setContentAreaFilled(false); createButton.setForeground(UiKit.GOLD.darker());
+        createButton.setFont(UiKit.BODY_BOLD); createButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        createButton.addActionListener(e -> { generation++; new RegistrationFrame(); dispose(); });
+        register.add(createButton);
         register.setAlignmentX(Component.LEFT_ALIGNMENT);
         form.add(register);
         card.add(form, BorderLayout.CENTER);
@@ -66,20 +66,20 @@ public class SignInFrame extends JFrame {
         setVisible(true);
     }
 
-    private void login() {
+    private void login() { if (inFlight) return; long attemptGeneration = ++generation;
         String username = usernameField.getText().trim();
         String password = new String(passwordField.getPassword());
         if (username.isEmpty() || password.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Enter your username and password.", "Missing information", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        setInFlight(true); setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         SwingWorker<MuseumApiClient.AuthResponse, Void> worker = new SwingWorker<>() {
-            @Override protected MuseumApiClient.AuthResponse doInBackground() throws Exception { return api.login(username, password); }
+            @Override protected MuseumApiClient.AuthResponse doInBackground() throws Exception { return api.authenticate(username, password); }
             @Override protected void done() {
-                setCursor(Cursor.getDefaultCursor());
+                if (attemptGeneration != generation) return; setInFlight(false); setCursor(Cursor.getDefaultCursor());
                 try {
-                    MuseumApiClient.AuthResponse session = get();
+                    MuseumApiClient.AuthResponse session = get(); if (attemptGeneration != generation) return; api.installToken(session);
                     new ChatRoomFrame(session.username(), session.nationality(), "general").setVisible(true);
                     dispose();
                 } catch (Exception ex) {
@@ -94,5 +94,5 @@ public class SignInFrame extends JFrame {
         worker.execute();
     }
 
-    private void backHome() { new VisitorHomeFrame(); dispose(); }
+    @Override public void dispose() { generation++; super.dispose(); } private void setInFlight(boolean busy) { inFlight = busy; usernameField.setEnabled(!busy); passwordField.setEnabled(!busy); if (loginButton != null) loginButton.setEnabled(!busy); if (createButton != null) createButton.setEnabled(!busy); } private void backHome() { generation++; new VisitorHomeFrame(); dispose(); }
 }
