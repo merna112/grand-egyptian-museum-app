@@ -9,6 +9,7 @@
 ![Swing](https://img.shields.io/badge/Desktop-Java%20Swing-C79C53)
 ![MySQL](https://img.shields.io/badge/Database-MySQL%208-4479A1?logo=mysql&logoColor=white)
 ![Maven](https://img.shields.io/badge/Build-Maven-C71A36?logo=apachemaven&logoColor=white)
+<img width="1375" height="932" alt="image" src="https://github.com/user-attachments/assets/12a2d32b-3b67-48e2-8e6b-1b1408cf3b15" />
 
 </div>
 
