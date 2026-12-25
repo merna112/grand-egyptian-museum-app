@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "GEM Visitor Desktop",
+      "request": "launch",
+      "mainClass": "org.gem.desktop.Main",
+      "projectName": "museum-desktop"
+    },
+    {
+      "type": "java",
+      "name": "GEM Spring Boot API",
+      "request": "launch",
+      "mainClass": "org.gem.api.GemApiApplication",
+      "projectName": "museum-api"
+    }
+  ]
+}
