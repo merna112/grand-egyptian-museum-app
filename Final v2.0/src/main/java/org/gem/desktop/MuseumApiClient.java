@@ -109,7 +109,7 @@ public final class MuseumApiClient {
     private static boolean isLoopbackHost(String host) {
         String h = host.toLowerCase(java.util.Locale.ROOT);
         if (h.equals("localhost") || h.endsWith(".localhost") || h.equals("::1")) return true;
-        String[] parts = h.split("\.");
+        String[] parts = h.split("[.]");
         if (parts.length != 4 || !parts[0].equals("127")) return false;
         for (String part : parts) { try { int n = Integer.parseInt(part); if (n < 0 || n > 255) return false; } catch (NumberFormatException ex) { return false; } }
         return true;
