@@ -23,7 +23,7 @@ public class ChatRoomFrame extends JFrame {
     private final String room;
     private final MuseumApiClient api = MuseumApiClient.getInstance();
     private final ScheduledExecutorService chatWorker;
-    private long lastMessageId;
+    private long lastMessageId; private long latestSendAttempt;
     private JLabel connectionLabel;
 
     public ChatRoomFrame(String username, String nationality) { this(username, nationality, "general"); }
@@ -107,9 +107,9 @@ public class ChatRoomFrame extends JFrame {
             }
             SwingUtilities.invokeLater(() -> { connectionLabel.setForeground(new Color(50, 129, 89)); connectionLabel.setText("●  Connected to the museum API  ·  Messages are stored centrally"); });
         } catch (MuseumApiClient.ApiException ex) {
-            String message = ex.statusCode() == 401 ? "Session expired. Sign in again to continue." : "Chat API returned HTTP " + ex.statusCode() + ".";
+            String message = (ex.statusCode() == 401 || ex.statusCode() == 403) ? "Session expired. Sign in again to continue." : "Chat API returned HTTP " + ex.statusCode() + ".";
             SwingUtilities.invokeLater(() -> { connectionLabel.setForeground(new Color(166, 62, 55)); connectionLabel.setText(message); });
-            if (ex.statusCode() == 401) chatWorker.shutdown();
+            if (ex.statusCode() == 401 || ex.statusCode() == 403) chatWorker.shutdown();
         } catch (Exception ex) {
             SwingUtilities.invokeLater(() -> { connectionLabel.setForeground(new Color(166, 62, 55)); connectionLabel.setText("Museum API is offline. Retrying shortly…"); });
         }
@@ -123,15 +123,14 @@ public class ChatRoomFrame extends JFrame {
     private void sendMessage() {
         String text = messageField.getText().trim(); if (text.isEmpty()) return;
         if (text.length() > 1000) { JOptionPane.showMessageDialog(this, "Messages can contain up to 1000 characters."); return; }
-        messageField.setText("");
+        messageField.setText(""); long attempt = ++latestSendAttempt;
         try {
             chatWorker.execute(() -> {
                 try {
-                    MuseumApiClient.ChatMessage sent = api.sendMessage(room, text);
-                    lastMessageId = Math.max(lastMessageId, sent.id() - 1);
+                    api.sendMessage(room, text);
+                    
                     pollMessages();
-                } catch (Exception ex) {
-                    SwingUtilities.invokeLater(() -> { messageField.setText(text); connectionLabel.setText("Unable to send. Check the API connection and retry."); });
+                } catch (Exception ex) { boolean expired = ex instanceof MuseumApiClient.ApiException apiEx && (apiEx.statusCode() == 401 || apiEx.statusCode() == 403); if (expired) chatWorker.shutdown(); SwingUtilities.invokeLater(() -> { if (attempt == latestSendAttempt && messageField.getText().isEmpty()) messageField.setText(text); connectionLabel.setText(expired ? "Session expired. Sign in again to continue." : "Unable to send. Check the API connection and retry."); });
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
@@ -143,8 +142,8 @@ public class ChatRoomFrame extends JFrame {
     private void saveChatLog() {
         JFileChooser chooser = new JFileChooser(); chooser.setSelectedFile(new java.io.File(username + "_" + room + "_chat.txt"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try (FileWriter writer = new FileWriter(chooser.getSelectedFile(), java.nio.charset.StandardCharsets.UTF_8)) { writer.write(chatArea.getText()); JOptionPane.showMessageDialog(this, "Conversation saved successfully."); }
-        catch (IOException ex) { JOptionPane.showMessageDialog(this, "Unable to save conversation: " + ex.getMessage(), "Save failed", JOptionPane.ERROR_MESSAGE); }
+        try (FileWriter writer = new FileWriter(chooser.getSelectedFile(), java.nio.charset.StandardCharsets.UTF_8)) { writer.write(chatArea.getText()); }
+        catch (IOException ex) { JOptionPane.showMessageDialog(this, "Unable to save conversation: " + ex.getMessage(), "Save failed", JOptionPane.ERROR_MESSAGE); return; } JOptionPane.showMessageDialog(this, "Conversation saved successfully.");
     }
     private void backHome() { MuseumApiClient.getInstance().logout(); new VisitorHomeFrame(); dispose(); }
 }
